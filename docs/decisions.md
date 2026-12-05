@@ -105,3 +105,17 @@
   - Basil's Anthropic workspaces are not needed.
   - `supabase/functions/.env.example` was deleted.
 - **`PROJECT_BRIEF.md`** stays as the original brief. Its statements that the LLM is called only from a Supabase Edge Function, and about `ANTHROPIC_API_KEY` as a Supabase secret, are overridden by this decision.
+
+### 2026-12-05: Authentication (task 4)
+- **The sign-up gate is the Supabase "before user created" auth hook, not our own trigger on `auth.users`.**
+  - Reason: it is the official mechanism, it covers every sign-up method (including email and password), and it returns a clean 403 to the client.
+  - It lives in the `public` schema, as in the Supabase docs, so the dashboard reliably lists it. Only `supabase_auth_admin` may execute it.
+- **The invite token is passed at sign-up as `user_metadata.invite_token`.** Verified locally to reach the hook. Task 5 should clear it when the invite is redeemed.
+- **The login email contains a link and a 6-digit code.**
+  - Reason: links from mail apps often open in another browser, where the PKCE exchange fails.
+  - Opening the link uses up the code, so the UI says to use one or the other.
+- **The email sender is the built-in one for now, with the app's own domain plus Resend before task 5.**
+  - Reason: the built-in sender only reaches the Supabase team (about 2 per hour). Gmail with an app password was rejected because that password opens the whole mailbox. A sender without its own domain was rejected because it fails SPF, DKIM and DMARC and the emails land in spam.
+  - The domain also serves roadmap task 19.
+- **The session stays until sign-out** (supabase-js default; `localStorage`).
+- **`@supabase/supabase-js` is pinned exactly** (2.120.0), like next and react.

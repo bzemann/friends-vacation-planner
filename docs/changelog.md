@@ -2,6 +2,12 @@
 
 Newest first.
 
+- 2026-12-05: Task 4, magic-link auth with an invite-only gate.
+  - Migration `signup_hook`: `public.before_user_created_hook` (allowlist or valid invite token, otherwise 403), execute only for `supabase_auth_admin`. 19 new pgTAP tests (77 in total).
+  - `supabase/config.jsonc`: hook enabled locally, redirect URLs, email templates with link and code (`supabase/templates/`).
+  - Frontend: `@supabase/supabase-js` 2.120.0, `/login/` (email, then link or 6-digit code), `/auth/callback/` (PKCE), `AuthProvider`, `RequireAuth`, `SignOutButton`, `lib/auth` helpers (29 Vitest tests in total).
+  - CI and deploy pass the Supabase variables to the build.
+  - Review: approved. Fixed: the link-vs-code wording (the link uses up the code), lowercase invite tokens, sign-out error state, exact version pin, a sturdier PUBLIC privilege test. Before review, the Planner fixed: the "configured" state at first render, the callback waiting on `getSession()`, and a 403 meaning "wrong code" in the verify step.
 - 2026-12-05: Live setup done.
   - Supabase project `mkujiwgkyajxywyfdfvm` in Zurich (`eu-central-2`); a first project landed in Ireland by mistake and was recreated before anything was pushed.
   - Base migration pushed with `db push --remote`; Basil added to the allowlist; GitHub variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` set.
