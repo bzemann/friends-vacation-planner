@@ -145,6 +145,22 @@ One destination search with a few web searches costs roughly **CHF 0.05–0.30**
 
 ---
 
+## Authentication (magic link and the sign-up gate, from task 4)
+
+After a merge that adds the hook migration, apply it with `npx supabase db push --remote` (only with Basil's OK). Then, in the dashboard:
+
+1. **Authentication → Hooks → "Before User Created":** enable it, type **Postgres**, function `public.before_user_created_hook`. Without this step, sign-up stays open on production.
+2. **Authentication → URL Configuration:**
+   - Site URL: `https://bzemann.github.io/friends-vacation-planner/`
+   - Redirect URLs: add `https://bzemann.github.io/friends-vacation-planner/**`
+3. **Check:** on the live site, sign in with your allowlisted email. An email that is not on the allowlist must get "This email isn't invited yet."
+
+**Email sender:** Supabase's built-in sender only delivers to members of the Supabase organization's team, at about 2 emails per hour, and is meant for testing. That is enough for Basil alone. **Before task 5** (friends join through invites): buy the app's own domain, set up Resend as custom SMTP (Authentication → Emails → SMTP), and paste the email template from `supabase/templates/magic_link.html` (link plus 6-digit code) into both the "Magic link" and "Confirm signup" templates. Until then, production emails contain the link only.
+
+**Link or code:** opening the link uses up the code in the same email (also when a mail scanner opens it). The app tells users to use one or the other.
+
+---
+
 ## GitHub Repository Variables
 
 These are public values that will be used by the build (GitHub Actions) starting in roadmap task 4. They differ from secrets because both values are public by design and appear in the browser code.
@@ -220,84 +236,7 @@ This shows the logs of the failed step. Common causes:
 
 ## Local Development
 
-**Requirements:**
-- Node 24 LTS (see `.nvmrc`; Node 25 also works)
-- npm 11.19 or newer
-- Docker Desktop (running in the background for the local database)
-
-**Initial setup:**
-
-```bash
-npm install
-```
-
-**Start the local database:**
-
-```bash
-npm run db:start
-```
-
-This starts Supabase in Docker and prints the local URL and publishable key. These are demo keys; they are public and safe to use locally.
-
-**Reset the database** (rebuild from migrations and seed data):
-
-```bash
-npm run db:reset
-```
-
-**Run database tests** (RLS tests with pgTAP):
-
-```bash
-npm run db:test
-```
-
-**Stop the local database:**
-
-```bash
-npm run db:stop
-```
-
-**Start the development server:**
-
-```bash
-npm run dev
-```
-
-The app opens at http://localhost:3000. Changes to files automatically reload.
-
-**Build for production** (creates a static export in `out/`):
-
-```bash
-npm run build
-```
-
-To build exactly as it appears on GitHub Pages (with the base path), set the environment variable:
-
-```bash
-NEXT_PUBLIC_BASE_PATH=/friends-vacation-planner npm run build
-```
-
-**Run tests:**
-
-```bash
-npm test
-```
-
-Runs Vitest once on all `lib/**/*.test.ts` files. For continuous watch mode:
-
-```bash
-npm run test:watch
-```
-
-**Run all checks** (linting, type checking, formatting):
-
-```bash
-npm run check
-```
-
-This runs the same checks as the Claude Code post-edit hook (`scripts/check.sh`).
-
-**Testing a search locally:** Use your own API key (see "Getting Your Own API Key" above) entered in the local app. Do not put any LLM key in a file in the repo or in `.env`.
+Moved to [local-development.md](local-development.md).
 
 ---
 
@@ -314,6 +253,8 @@ This runs the same checks as the Claude Code post-edit hook (`scripts/check.sh`)
 - [ ] Set GitHub variable `NEXT_PUBLIC_SUPABASE_URL` with `gh variable set …`
 - [ ] Set GitHub variable `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with `gh variable set …`
 - [ ] Verify variables: `gh variable list`
+- [ ] Enable the "Before User Created" hook (`public.before_user_created_hook`) and set the Site URL and Redirect URLs (see Authentication)
+- [ ] Before task 5: own domain, Resend as custom SMTP, email template with link and code
 
 **Per member (only if you want to run searches):**
 

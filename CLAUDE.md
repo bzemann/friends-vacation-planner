@@ -23,12 +23,11 @@ A web app where a group of friends enter the dates they are free. It finds the t
 - **Public repo:** no secrets and no real email addresses in tracked files.
 
 ## Current status
-- **Last finished:** task 3, Supabase setup (schema with RLS, 58 pgTAP tests, `docs/DEPLOYMENT.md`).
-- **Last change:** switched to bring-your-own-key (docs, policy, roadmap); see [docs/decisions.md](docs/decisions.md).
-- **Live setup done (2026-12-05):** Supabase project `mkujiwgkyajxywyfdfvm` in Zurich, base migration pushed, Basil on the allowlist, GitHub variables set.
-- **Next:** task 4 (magic-link auth with an invite-only gate).
+- **Last finished:** task 4, magic-link login with an invite-only sign-up hook (77 pgTAP and 29 Vitest tests).
+- **Live:** Supabase project `mkujiwgkyajxywyfdfvm` in Zurich, Basil on the allowlist, GitHub variables set.
+- **Next:** after the merge, `db push --remote` (with Basil's OK), enable the auth hook and set the URL configuration in the dashboard ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), section Authentication). Then the domain plus Resend as SMTP, then task 5.
 - **Open issues:**
-  - Sign-up is still open in `supabase/config.jsonc` (magic link and email+password). Task 4 must gate both.
+  - Until the hook is enabled in the production dashboard, sign-up there is still open.
   - The local Node 25 is not an LTS release: Vitest shows an EBADENGINE warning, which is harmless. CI uses Node 24 (`.nvmrc`).
   - Lockfiles need npm 11.19 or newer. Older versions leave out `@emnapi/*` entries, and then `npm ci` on CI fails.
 
@@ -50,3 +49,4 @@ A web app where a group of friends enter the dates they are free. It finds the t
 | [docs/roadmap.md](docs/roadmap.md) | Full task list with status | Choosing or planning the next task; wrap-up (tick the task off) |
 | [docs/changelog.md](docs/changelog.md) | Dated entries, newest first | Wrap-up (add an entry); when you need history |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Manual setup: Supabase project, CLI, allowlist, getting your own API key (for members), GitHub variables, Pages, local development | Live setup steps, deployment problems, the allowlist, helping a member get an API key |
+| [docs/local-development.md](docs/local-development.md) | Local Supabase stack, dev server, tests, CLI quirks | Setting up or debugging the local environment |

@@ -88,9 +88,29 @@ Cache key: trip + window. Cache semantics:
 ### Known limitation
 The cache is written by members' browsers, so the server cannot re-validate the LLM output. This is acceptable within a trusted trip. Mitigations: RLS (members only), database JSON checks (task 10), zod validation on read, and the rendering rules in [api-key-policy.md](api-key-policy.md). Any member can add a newer row that replaces the displayed result; this is acceptable under the trusted-trip assumption.
 
+## Authentication (task 4)
+- **Sign-up gate:** the Supabase "before user created" auth hook `public.before_user_created_hook(event jsonb)` runs before Auth creates any new user, for every method (magic link, OTP, password).
+  - It allows the sign-up if the lowercased email is in `allowlist`, or if `user_metadata.invite_token` is a string matching an invite that is not revoked and not expired.
+  - Otherwise it returns `{"error":{"http_code":403,"message":"Signup is invite-only."}}`. Malformed input gets the same 403.
+  - Security definer with `search_path ''`. Only `supabase_auth_admin` may execute it, so it is not callable through the API.
+  - Existing users are not affected and can always sign in.
+  - Enabled locally in `supabase/config.jsonc`, and in production in the dashboard ([DEPLOYMENT.md](DEPLOYMENT.md)).
+- **Browser flow** (static export, everything client-side):
+  1. `/login/`: the email goes to `signInWithOtp` with `shouldCreateUser: true`, `emailRedirectTo` = origin + base path + `/auth/callback/`, and `data.invite_token` if `?invite=` holds a lowercase hex token.
+  2. The email contains a link and a 6-digit code; use one or the other, because opening the link uses up the code.
+  3. Link: `/auth/callback/` lets supabase-js do the PKCE exchange (`detectSessionInUrl`), awaits `getSession()`, then goes home. If it fails (for example another browser, so no PKCE verifier), it tells the user to request a new email and type the code.
+  4. Code: `verifyOtp({ type: "email" })` on `/login/`.
+- **Code:**
+  - `lib/supabase/client.ts`: `getSupabase()` (browser-only singleton with PKCE; `null` if not configured) and `isSupabaseConfigured()`.
+  - `components/auth/`: `AuthProvider` and `useAuth` (session, user, loading, configured), `RequireAuth` (redirects to `/login/`), `SignOutButton`.
+  - `lib/auth/`: pure helpers with tests: email normalization and validation, the redirect URL, `mapAuthError(err, "send" | "verify")` returning our own messages only, and `isInviteToken`.
+- **Session:** stored by supabase-js in `localStorage` (the shared-origin exposure in [api-key-policy.md](api-key-policy.md)). It stays until sign-out.
+- **Email templates:** `supabase/templates/` (link plus code), configured locally. In production they are pasted in the dashboard once custom SMTP exists.
+
 ## CI and deployment (`.github/workflows/`)
 - **Node version:** from `.nvmrc` (24 LTS).
 - **`ci.yml`:** runs on PRs to `main` and manually. Its job, named `ci`, runs `npm ci`, lint, typecheck, format:check, test, and a build with the Pages base path. Read-only permissions.
+- **Build env:** both workflows pass `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the GitHub repository variables.
 - **`deploy.yml`:** runs on pushes to `main` and manually.
   - Job `build`: `configure-pages` supplies `base_path`, which becomes `NEXT_PUBLIC_BASE_PATH`; then test, build, and upload `out/`. Read-only permissions.
   - Job `deploy`: `deploy-pages`. Only this job has `pages: write` and `id-token: write`.
