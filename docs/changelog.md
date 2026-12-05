@@ -2,6 +2,10 @@
 
 Newest first.
 
+- 2026-12-05: Live setup done.
+  - Supabase project `mkujiwgkyajxywyfdfvm` in Zurich (`eu-central-2`); a first project landed in Ireland by mistake and was recreated before anything was pushed.
+  - Base migration pushed with `db push --remote`; Basil added to the allowlist; GitHub variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` set.
+  - `docs/DEPLOYMENT.md`: `--remote` for CLI 3.x, organization step, explicit region check, data access settings.
 - 2026-12-05: Switched to bring-your-own-key (docs, policy, roadmap).
   - `docs/api-key-policy.md` rewritten as the BYOK policy: browser-only key storage, shared-origin rules, rendering of untrusted output, full CSP, privacy, error handling.
   - `docs/architecture.md`: browser LLM flow, `lib/llm/`, cache-first with insert-only history. The `destination-agent` Edge Function is dropped.

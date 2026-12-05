@@ -23,11 +23,12 @@ This app runs on three services:
 ## Create the Supabase Project
 
 1. Go to https://supabase.com and log in with your account.
-2. Click **"New project"**.
+2. A new account has no organization yet: click **"New organization"** first (type Personal, plan Free), then **"New project"**.
 3. Enter project name: **`friends-vacation-planner`**
-4. Choose region: **Central EU (Zurich) / `eu-central-2`**
+4. Choose region: **Central EU (Zurich) / `eu-central-2`**. The menu may first suggest a general area such as "Europe"; open the full list and pick Zurich explicitly. The region cannot be changed later. Check it with `npx supabase projects list` (column region).
 5. Generate a strong database password (20+ characters, mix of uppercase, lowercase, numbers, symbols). **Store it in your password manager immediately.** You will not see it again.
-6. Click **"Create new project"** and wait for the database to initialize (1–2 minutes).
+6. Data access: **Enable Data API** on, **Grant API access to new tables automatically** off (our migrations grant explicitly), **Enable RLS on new tables automatically** on.
+7. Click **"Create new project"** and wait for the database to initialize (1–2 minutes).
 
 **Where to find key values:**
 - **Project ref** (e.g., `abc123def456`): Project Settings → General, also visible in the URL `https://supabase.com/project/[ref]/…`
@@ -55,15 +56,16 @@ npx supabase link --project-ref <project-ref>
 Replace `<project-ref>` with your project ref (e.g., `abc123def456`). The CLI prompts you for the database password. Paste it from your password manager.
 
 ```bash
-npx supabase db push
+npx supabase db push --remote --dry-run   # shows what would be applied
+npx supabase db push --remote
 ```
 
-This command applies all migrations in `supabase/migrations/` to the remote database. Migrations are pushed by hand on purpose; an automated migration workflow may be added later as its own roadmap task (not planned yet).
+With Supabase CLI 3.x, `--remote` is required: without it, `db push` targets the local Docker database. When an agent runs it, the CLI also needs `--yes`, and the agent only adds that after Basil's explicit OK. This command applies all migrations in `supabase/migrations/` to the remote database. Migrations are pushed by hand on purpose; an automated migration workflow may be added later as its own roadmap task (not planned yet).
 
 **Verify everything is in sync:**
 
 ```bash
-npx supabase migration list
+npx supabase migration list --remote
 ```
 
 Output should show local and remote migrations with matching checksums.
@@ -306,8 +308,8 @@ This runs the same checks as the Claude Code post-edit hook (`scripts/check.sh`)
 - [ ] Create Supabase project (`friends-vacation-planner`, region Central EU, store password in password manager)
 - [ ] Run `npx supabase login` and authenticate in browser
 - [ ] Run `npx supabase link --project-ref <project-ref>` and enter database password
-- [ ] Run `npx supabase db push` to apply migrations
-- [ ] Verify: `npx supabase migration list` shows local and remote in sync
+- [ ] Run `npx supabase db push --remote` to apply migrations
+- [ ] Verify: `npx supabase migration list --remote` shows local and remote in sync
 - [ ] Add yourself to the allowlist via SQL Editor: `insert into public.allowlist (email, note) values (lower('<your-email>'), '<your-name>');`
 - [ ] Set GitHub variable `NEXT_PUBLIC_SUPABASE_URL` with `gh variable set …`
 - [ ] Set GitHub variable `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with `gh variable set …`

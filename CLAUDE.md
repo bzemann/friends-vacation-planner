@@ -25,7 +25,8 @@ A web app where a group of friends enter the dates they are free. It finds the t
 ## Current status
 - **Last finished:** task 3, Supabase setup (schema with RLS, 58 pgTAP tests, `docs/DEPLOYMENT.md`).
 - **Last change:** switched to bring-your-own-key (docs, policy, roadmap); see [docs/decisions.md](docs/decisions.md).
-- **Next:** the live setup following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), with the Planner guiding Basil: Supabase project (Zurich), `db push`, allowlist, GitHub variables. No Anthropic workspaces any more. Then task 4 (magic-link auth with an invite-only gate).
+- **Live setup done (2026-12-05):** Supabase project `mkujiwgkyajxywyfdfvm` in Zurich, base migration pushed, Basil on the allowlist, GitHub variables set.
+- **Next:** task 4 (magic-link auth with an invite-only gate).
 - **Open issues:**
   - Sign-up is still open in `supabase/config.jsonc` (magic link and email+password). Task 4 must gate both.
   - The local Node 25 is not an LTS release: Vitest shows an EBADENGINE warning, which is harmless. CI uses Node 24 (`.nvmrc`).
@@ -37,7 +38,7 @@ A web app where a group of friends enter the dates they are free. It finds the t
 - Tests: `npm test` (Vitest), `npm run test:watch`.
 - Checks: `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run format`, and `npm run check` (same as the hook).
 - Local Supabase (Docker Desktop must be running): `npm run db:start`, `npm run db:reset`, `npm run db:test`, `npm run db:stop`.
-- Migrations: pushed by hand with `npx supabase db push` after a merge.
+- Migrations: pushed by hand with `npx supabase db push --remote` after a merge, only with Basil's OK (without `--remote`, CLI 3.x targets the local database).
 - Deploy: merging into `main` publishes automatically. Watch with `gh run watch`; redeploy with `gh workflow run deploy.yml`.
 
 ## Docs index
