@@ -1,0 +1,78 @@
+# Decisions
+
+## Product decisions (2026-11-25)
+- **Access:** invite-only (allowlist plus trip invite links).
+- **Login:** Supabase magic link email.
+- **Overlap rule:** default "all members", configurable per trip to "at least N of M".
+- **Group and trip size:** 2 to 10 people; trip length 3 to 14 days by default, configurable per trip.
+- **Budget:** a soft preference. Results over budget are flagged and ranked lower.
+- **Currency:** CHF by default, configurable.
+- **API budget:** about CHF 25 per month.
+- **Prices:** always labelled as estimates, with a timestamp and source links.
+
+## Data sources (provisional; decided in roadmap task 13)
+- **Flights:** Amadeus Self-Service shut down in July 2026. Candidates are Duffel, Travelpayouts and RapidAPI.
+- **Trains:** Claude web search plus deep links to SBB, DB and Trainline.
+- **Accommodation:** Booking.com affiliate API, Hotellook, or Claude web search.
+- **Places:** OpenStreetMap. **Weather:** Open-Meteo.
+
+## Technical decisions
+
+### 2026-11-25: Repository, hosting and workflow
+- **Public GitHub repo.**
+  - Reason: GitHub Pages is free for public repos. Secrets never live in the repo, and a secret check runs before pushes.
+  - Alternative: a private repo, which needs GitHub Pro or Team for Pages.
+- **Git flow `pr`, at most 3 executors.**
+  - Reason: two people will work on the repo.
+- **Frontend as a static export on GitHub Pages; everything with a server or a secret lives in Supabase.**
+  - Reason: Pages can only serve static files.
+- **The LLM is called only from the Edge Function.**
+  - Reason: keys must never reach the browser.
+
+### 2026-11-25: Tooling (task 1)
+- **TypeScript is pinned to `~6.0.3`, not 7.**
+  - Reason: typescript-eslint only supports versions below 6.1.
+- **ESLint 9.**
+  - Reason: it's what `create-next-app` installs, and it works with `eslint-config-next` 16.
+- **Tailwind v4 through the `@tailwindcss/turbopack` loader, without `postcss.config.mjs`.**
+  - Reason: Next 16 builds with Turbopack and no longer generates a PostCSS config. A `next build --webpack` would not process Tailwind.
+- **`agentRules: false` in `next.config.ts`.**
+  - Reason: `CLAUDE.md` is the only agent instructions file, so Next must not generate an `AGENTS.md`. Approved by Basil.
+- **Vitest 5 and `@types/node` 24.**
+  - Reason: Vitest 3 pulled in known vulnerabilities.
+- **No `start` script.**
+  - Reason: a static export has no server.
+- **Prettier ignores Markdown and `.claude/`.**
+  - Reason: so the hook does not fail on docs or on the fixed `settings.json`.
+- **`lib/` stays at the project root and is shared with Deno through relative imports.**
+  - Verified in task 3. Fallback: `supabase/functions/_shared/` with a path alias.
+
+### 2026-11-25: CI and deployment (task 2)
+- **Node 24 LTS in `.nvmrc` for CI and deploy.**
+  - Reason: Node 25 is not an LTS release.
+- **Separate `ci.yml` and `deploy.yml`.**
+  - Reason: checking and publishing are separate concerns. The deploy only runs tests and the build, because branch protection already requires `ci`.
+- **Only the deploy job has `pages: write` and `id-token: write`.**
+  - Reason: least privilege. Code from npm packages runs in the build job.
+- **Branch protection on `main`:** PR required, check `ci` required, 0 approvals, enforced for admins.
+  - Reason: a broken PR can't reach the live site, and nobody pushes to `main` by accident.
+
+### 2026-11-27: Supabase (task 3)
+- **Supabase region Zurich (`eu-central-2`).**
+  - Reason: close to the users, and the data stays in Switzerland.
+  - Alternative: Frankfurt.
+- **The publishable key (`sb_publishable_…`) instead of the anon key.**
+  - Reason: Supabase's successor key. It is just as public, and easier to rotate.
+- **The prod Anthropic key is set in the Supabase dashboard, not through the CLI.**
+  - Reason: the shell history would store the key in plain text. See [api-key-policy.md](api-key-policy.md).
+- **Migrations are pushed by hand (`npx supabase db push`).**
+  - Reason: a schema mistake in production is hard to undo, so it's done deliberately. An automated workflow may become a separate task later.
+- **Closed-by-default privileges:** every table or RPC grants explicitly, including the global revoke of EXECUTE for PUBLIC on functions.
+  - Reason: Supabase otherwise grants new objects to `anon` automatically.
+- **No direct inserts into `trips` or `trip_members`;** creating and joining go through RPCs (task 5).
+  - Reason: otherwise anyone could add themselves to a trip.
+- **Owners may insert invites directly.**
+  - Reason: an invite alone doesn't grant membership. Insert is limited to `trip_id` and `expires_at`, with at most 30 days of validity.
+- **`revoked_at` is not one-way.**
+  - Reason: only the trusted owner can change it, and un-revoking can be useful. A trigger isn't worth the complexity.
+- **Exactly one owner per trip,** enforced by a partial unique index.
