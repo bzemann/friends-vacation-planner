@@ -2,20 +2,22 @@
 
 ```
 Browser (static Next.js export on GitHub Pages)
-   │  only the public Supabase URL and publishable key
+   │  holds the user's own LLM key (browser storage only)
+   ├──► Claude or OpenAI API, directly over HTTPS (with web search)
+   │
+   │  public Supabase URL and publishable key only
    ▼
 Supabase
    ├─ Auth (magic link, invite-only allowlist)
-   ├─ Postgres + Row Level Security (trips, members, availability, results cache, usage counters)
-   └─ Edge Functions (Deno)
-        └─ destination-agent ──► Anthropic API (key stored only as a Supabase secret)
-              │                   └─ web search tool
-              └─ providers (interfaces: Travel / Stay / Places / Weather; mock first)
+   └─ Postgres + Row Level Security
+        (trips, members, availability, results cache;
+         trip members read and insert cache rows)
 ```
 
 ## Frontend (`app/`)
 - Next.js App Router, TypeScript, Tailwind, built as a static export (`output: "export"`) and served by GitHub Pages.
 - No server features.
+- Browser protection (CSP meta tag, frame check for the key input and search button) is described in [api-key-policy.md](api-key-policy.md).
 - Dynamic pages use query parameters, for example `/trip?id=…` and `/destination?trip=…&result=…`.
 - `basePath` and `assetPrefix` come from `NEXT_PUBLIC_BASE_PATH` (`/friends-vacation-planner` on Pages, empty locally), cleaned up by `normalizeBasePath` in `lib/config/base-path.ts`.
 - `next.config.ts` also sets:
@@ -28,16 +30,17 @@ Supabase
 - **`lib/availability/`:** the overlap engine as pure functions.
   - It intersects date ranges, applies min/max days and minimum participants, and ranks windows by length and number of participants.
   - It is fully tested with Vitest.
-- **`lib/agent/`:** zod schemas and types for the agent output (the single source of truth). Every price has `estimate: true`, `retrievedAt` and `sourceUrls`.
-- **`lib/providers/`:** Travel, Stay, Places and Weather interfaces, with mock implementations first.
+- **`lib/agent/`:** zod schemas and types for the agent output (the single source of truth). Only schemas and types live here, so the shared-code rules apply. Every price has `estimate: true`, `retrievedAt` and `sourceUrls`.
+- **`lib/llm/`:** browser-only. The LLM interface plus the Anthropic and OpenAI adapters (mock first), both producing the `lib/agent/` output schema. They use plain `fetch` (no provider SDKs); Anthropic requests send `anthropic-dangerous-direct-browser-access: true`. Not subject to the Deno rules, but no Node built-ins.
+- **`lib/providers/`:** Travel, Stay, Places and Weather interfaces, with mock implementations first. These are data interfaces, separate from the LLM adapters.
 
 ### Rules for shared code
-`lib/availability` and `lib/agent` are also imported by the Deno Edge Functions, through relative imports. Deployment uses `supabase functions deploy --use-api`, which supports files outside `supabase/`.
+`lib/availability` and `lib/agent` may also be imported by Deno Edge Functions, through relative imports. No Edge Function is planned for the LLM any more (see BYOK below); the Deno-compatible rules stay so that later server-side providers (for example flight APIs with keys) remain possible. Deployment uses `supabase functions deploy --use-api`, which supports files outside `supabase/`.
 1. No Node built-ins, no React or Next, and no dynamic `import()`. ESLint enforces this: `no-restricted-imports` builds its list from Node's `builtinModules`, and `no-restricted-syntax` forbids dynamic imports.
 2. Relative imports inside these folders include the `.ts` extension. Deno requires it, and `tsconfig.json` has `allowImportingTsExtensions`.
-3. The only external package is `zod`, mapped to `npm:zod` in `supabase/functions/deno.json`. That file is created in task 9 or 10, with the first function that uses zod.
+3. The only external package is `zod`, mapped to `npm:zod` in `supabase/functions/deno.json`. That file is created together with the first Edge Function that uses zod (none is planned at the moment).
 
-**Verified in task 3:** a probe function under local `supabase functions serve` (Docker) imported `../../../lib/config/base-path.ts` and returned `{"ok":true}`. So `lib/` stays at the project root, and no `_shared/` fallback is needed. Deployment with `--use-api` gets checked in task 10.
+**Verified in task 3:** a probe function under local `supabase functions serve` (Docker) imported `../../../lib/config/base-path.ts` and returned `{"ok":true}`. So `lib/` stays at the project root, and no `_shared/` fallback is needed. Deployment with `--use-api` gets checked with the first Edge Function, if one is added.
 
 ## Database (`supabase/`)
 Supabase CLI 3.x; the config file is `supabase/config.jsonc`.
@@ -65,13 +68,25 @@ Supabase CLI 3.x; the config file is `supabase/config.jsonc`.
 - **Policies** are always written with `(select auth.uid())`.
 - Every new table needs RLS, minimal grants and pgTAP tests in the same task.
 
-## Edge Function `destination-agent` (`supabase/functions/destination-agent/`)
-This is the only place that calls the Anthropic API (see [api-key-policy.md](api-key-policy.md)). It runs in this order:
-1. Checks the JWT and trip membership.
-2. Returns the cached result if one exists (cache key: trip + window).
-3. Enforces daily limits per trip, per user and a global limit.
-4. Calls Claude with capped max_tokens and a capped number of web searches.
-5. Validates the output with zod and caches it.
+## LLM calls in the browser (BYOK)
+Searches run in the user's browser with the user's own API key (see [api-key-policy.md](api-key-policy.md)). The flow:
+1. The trip page checks the cache for trip + window and shows the existing result.
+2. Running a new search is a separate explicit action ("Search again", with a cost estimate). The user clicks it.
+3. The app reads the key from browser storage.
+4. The adapter (Anthropic or OpenAI) calls the provider directly, with web search and capped searches and tokens.
+5. The app validates the output with zod.
+6. The app writes the validated result to the cache table. The key is never included.
+7. All trip members see the result.
+
+Cache key: trip + window. Cache semantics:
+- Insert-only with history: members cannot update or delete rows (only the trip owner may delete).
+- The newest valid row per trip + window is shown.
+- `created_by` is forced to `auth.uid()`: the insert policy uses `with check (created_by = (select auth.uid()))` (pgTAP test in task 10).
+- The JSON column has a size limit (for example 256 KB) and basic shape checks in the database.
+- Rows are validated with zod on read.
+
+### Known limitation
+The cache is written by members' browsers, so the server cannot re-validate the LLM output. This is acceptable within a trusted trip. Mitigations: RLS (members only), database JSON checks (task 10), zod validation on read, and the rendering rules in [api-key-policy.md](api-key-policy.md). Any member can add a newer row that replaces the displayed result; this is acceptable under the trusted-trip assumption.
 
 ## CI and deployment (`.github/workflows/`)
 - **Node version:** from `.nvmrc` (24 LTS).

@@ -7,13 +7,13 @@
 - **Group and trip size:** 2 to 10 people; trip length 3 to 14 days by default, configurable per trip.
 - **Budget:** a soft preference. Results over budget are flagged and ranked lower.
 - **Currency:** CHF by default, configurable.
-- **API budget:** about CHF 25 per month.
+- **API budget:** ~~about CHF 25 per month~~ superseded 2026-12-05: with bring-your-own-key there is no central budget; each searching member pays their own provider costs.
 - **Prices:** always labelled as estimates, with a timestamp and source links.
 
 ## Data sources (provisional; decided in roadmap task 13)
 - **Flights:** Amadeus Self-Service shut down in July 2026. Candidates are Duffel, Travelpayouts and RapidAPI.
-- **Trains:** Claude web search plus deep links to SBB, DB and Trainline.
-- **Accommodation:** Booking.com affiliate API, Hotellook, or Claude web search.
+- **Trains:** LLM web search (Claude or OpenAI) plus deep links to SBB, DB and Trainline.
+- **Accommodation:** Booking.com affiliate API, Hotellook, or LLM web search.
 - **Places:** OpenStreetMap. **Weather:** Open-Meteo.
 
 ## Technical decisions
@@ -26,8 +26,7 @@
   - Reason: two people will work on the repo.
 - **Frontend as a static export on GitHub Pages; everything with a server or a secret lives in Supabase.**
   - Reason: Pages can only serve static files.
-- **The LLM is called only from the Edge Function.**
-  - Reason: keys must never reach the browser.
+- ~~**The LLM is called only from the Edge Function.**~~ Superseded on 2026-12-05 by bring-your-own-key (see below).
 
 ### 2026-11-25: Tooling (task 1)
 - **TypeScript is pinned to `~6.0.3`, not 7.**
@@ -63,7 +62,7 @@
   - Alternative: Frankfurt.
 - **The publishable key (`sb_publishable_…`) instead of the anon key.**
   - Reason: Supabase's successor key. It is just as public, and easier to rotate.
-- **The prod Anthropic key is set in the Supabase dashboard, not through the CLI.**
+- ~~**The prod Anthropic key is set in the Supabase dashboard, not through the CLI.**~~ Superseded on 2026-12-05: there is no server-side LLM key any more.
   - Reason: the shell history would store the key in plain text. See [api-key-policy.md](api-key-policy.md).
 - **Migrations are pushed by hand (`npx supabase db push`).**
   - Reason: a schema mistake in production is hard to undo, so it's done deliberately. An automated workflow may become a separate task later.
@@ -76,3 +75,33 @@
 - **`revoked_at` is not one-way.**
   - Reason: only the trusted owner can change it, and un-revoking can be useful. A trigger isn't worth the complexity.
 - **Exactly one owner per trip,** enforced by a partial unique index.
+
+### 2026-12-05: Bring your own key (BYOK)
+- **Decision:** every member who wants to run a destination search enters their own Anthropic (Claude) or OpenAI API key in the app.
+  - The key stays only in their browser, and the browser calls `api.anthropic.com` or `api.openai.com` directly, with web search.
+  - Validated results are stored in a Supabase cache table and shared with the trip. Any member can search.
+  - There is no fallback key, and Basil holds no LLM secret.
+  - Binding rules: [api-key-policy.md](api-key-policy.md).
+- **Reason:**
+  - Basil no longer pays for other people's searches and no longer guards a secret.
+  - The app works with either provider.
+  - The idea came from a friend of Basil's.
+- **Verified before deciding** (official docs and a CORS preflight test):
+  - Both APIs accept browser calls; Anthropic needs the header `anthropic-dangerous-direct-browser-access: true`.
+  - Both offer web search with source URLs.
+  - Anthropic organizations with zero data retention or a customer-managed encryption key block browser calls.
+- **Alternatives rejected:**
+  - Users' keys stored encrypted in Supabase: we would hold other people's keys.
+  - Keys sent per request through an Edge Function: they would pass through our server.
+  - Keeping Basil's key as a capped fallback: more code, a secret to guard, costs for Basil.
+- **Accepted risks:**
+  - The shared `bzemann.github.io` origin: every Pages site of the user can read browser storage. Mitigated by rules for those sites, and removed by a custom domain (roadmap task 19).
+  - The cache is written by members' browsers, so the server cannot re-validate LLM output. Mitigated by RLS, database JSON checks, zod on read and plain-text rendering.
+  - A CSP set through a `<meta>` tag is weaker than an HTTP header.
+  - Browser extensions with page access.
+- **Consequences:**
+  - The adapters live in the browser-only `lib/llm/` and use plain `fetch`. `lib/agent/` holds only the zod schemas.
+  - The `destination-agent` Edge Function and the global rate limits are dropped.
+  - Basil's Anthropic workspaces are not needed.
+  - `supabase/functions/.env.example` was deleted.
+- **`PROJECT_BRIEF.md`** stays as the original brief. Its statements that the LLM is called only from a Supabase Edge Function, and about `ANTHROPIC_API_KEY` as a Supabase secret, are overridden by this decision.
