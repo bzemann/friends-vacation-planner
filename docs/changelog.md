@@ -2,6 +2,12 @@
 
 Newest first.
 
+- 2026-12-05: Switched to bring-your-own-key (docs, policy, roadmap).
+  - `docs/api-key-policy.md` rewritten as the BYOK policy: browser-only key storage, shared-origin rules, rendering of untrusted output, full CSP, privacy, error handling.
+  - `docs/architecture.md`: browser LLM flow, `lib/llm/`, cache-first with insert-only history. The `destination-agent` Edge Function is dropped.
+  - `docs/DEPLOYMENT.md`: the Anthropic workspaces section is replaced by "Getting your own API key". `supabase/functions/.env.example` deleted; root `.env.example` comment updated.
+  - `docs/decisions.md` and `docs/roadmap.md` updated: tasks 9, 10, 11, 14, 16 and 17 reworded; new tasks 17b and 19.
+  - Two review rounds. Fixed: the rendering rules, the full CSP and frame check, shared-origin wording for both storage modes, `created_by` enforcement, and others.
 - 2026-12-05: Split CLAUDE.md into docs/.
   - Details moved to `docs/architecture.md`, `docs/api-key-policy.md`, `docs/decisions.md`, `docs/roadmap.md` and `docs/changelog.md`.
   - `CLAUDE.md` now holds the summary, workflow, rules, status, commands and a docs index.

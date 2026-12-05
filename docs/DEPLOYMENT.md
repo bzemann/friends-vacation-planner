@@ -5,8 +5,8 @@
 This app runs on three services:
 
 1. **Browser app**: a static Next.js export served by GitHub Pages at https://bzemann.github.io/friends-vacation-planner/
-2. **Backend**: Supabase (database, authentication, Edge Functions, secrets)
-3. **LLM calls**: Anthropic API (called only from Supabase Edge Functions)
+2. **Backend**: Supabase (database and authentication; Edge Functions only if a later server-side data provider needs them)
+3. **LLM calls**: made directly from the browser to the provider each member chooses (Anthropic Claude or OpenAI ChatGPT), using that member's own API key. No LLM key is stored on the server.
 
 | Value | Public or Secret | Where it lives |
 |---|---|---|
@@ -14,10 +14,9 @@ This app runs on three services:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public | GitHub repository variable + local `.env` |
 | Database password | Secret | Your password manager only |
 | Supabase CLI access token | Secret | Stored locally by `supabase login` |
-| `ANTHROPIC_API_KEY` (prod) | Secret | Supabase Edge Function secrets only |
-| `ANTHROPIC_API_KEY` (dev) | Secret | `supabase/functions/.env` (gitignored) |
+| User's own Claude/OpenAI API key | Secret (the user's) | Only in that user's browser; never in the repo, Supabase or any server |
 
-**Rule:** Never paste any secret into a chat with Claude or agents, into a repository file, or into a GitHub secret/variable.
+**Rule:** Never paste any secret or API key into a chat with Claude or other agents, into a repository file, into Supabase, or into a GitHub secret/variable. Your own LLM key goes only into the app, in your browser.
 
 ---
 
@@ -103,123 +102,44 @@ delete from public.allowlist where email = lower('<email>');
 
 ---
 
-## Anthropic: Two Workspaces, Two Keys
+## Getting Your Own API Key (for every member who wants to search)
 
-The app uses two separate API key workspaces to keep development and production budgets isolated. Each key is set immediately after it is created.
+The app does not pay for LLM calls. Every member who wants to run a destination search uses their own API key from Anthropic (Claude) or OpenAI (ChatGPT).
 
-### Production Workspace and Key
+- A **ChatGPT Plus** or **Claude Pro** subscription does **not** work for this. You need an API key with billing set up on the provider's API platform (a separate account and billing).
+- Only members who want to **run searches** need a key. Everyone can view results without one.
 
-#### Create workspace
+### Claude (Anthropic)
 
-1. Go to https://console.anthropic.com (the Anthropic API Console, separate from claude.ai).
-2. Sign in. If prompted, verify your email.
-3. Click **Settings** → **Workspaces** → **Create a new workspace**.
-4. Name it: **`friends-vacation-planner`** (this will be the production workspace).
-5. Create it.
+1. Go to https://console.anthropic.com and sign up (this is the API Console, separate from claude.ai).
+2. Go to **Billing** and add credit (a small amount such as USD 10 is enough to start).
+3. Set a monthly spend limit (menu names may vary; look for **Settings** → **Limits**).
+4. Go to **API keys** → **Create key**.
+5. **Copy the key straight into the app.** The provider shows it only once.
 
-#### Set spending limit
+**Note:** If your organization uses zero data retention or a customer-managed encryption key, the browser requests are blocked. In that case, use another workspace or account, or use OpenAI instead.
 
-1. In the Workspaces section, click on the workspace name.
-2. Click **Limits**.
-3. Set a monthly spending limit: about USD 27 (equivalent to CHF 25).
+### OpenAI (ChatGPT API)
 
-The spend limit caps any accidental overage.
+1. Go to https://platform.openai.com and sign up (this is the API platform, separate from chatgpt.com).
+2. Go to **Billing** and add credit.
+3. Set a usage limit (under **Limits** in the billing or settings area).
+4. Go to **API keys** → **Create new secret key**.
+5. **Copy the key straight into the app.** The provider shows it only once.
 
-#### Create and set API key
+### Rough cost
 
-1. Click **Settings** → **API keys**.
-2. Click **Create key**.
-3. Name: **`vacation-planner-prod`**
-4. Workspace: **`friends-vacation-planner`**
-5. Click **Create**.
-6. **Copy the key immediately** (it is shown only once). If you lose it, just create a new key in this workspace.
+One destination search with a few web searches costs roughly **CHF 0.05–0.30**: a rough guess. Web search results count as input tokens, so larger models with several searches can cost more. This will be measured in roadmap tasks 14 and 16. The app shows an estimate before each search.
 
-**Now immediately add this key to Supabase:**
+**Privacy:** a search sends trip data (dates, members' home cities, budgets, preferences) to the provider under the searching member's own account, and that provider's data-retention terms apply.
 
-Go to your Supabase project dashboard.
-- Click **Project Settings** (bottom of left sidebar) → **Edge Functions** (or **Settings → Edge Functions**, depending on your dashboard version).
-- Click the **"Secrets"** button (or **"Add secret"** if none exist yet).
-- Enter:
-  - **Name:** `ANTHROPIC_API_KEY`
-  - **Value:** Paste the prod key you just created
-- Click **"Add secret"** (or **"Save"**).
+### In the app (from roadmap task 10)
 
-**Why through the dashboard and not the terminal:** Commands are saved in plain text in your shell history (`~/.zsh_history`). The dashboard does not expose the key to your terminal.
+- By default the key is kept **for this browser tab's session only**. Browsers may restore it with "reopen closed tab", and "duplicate tab" copies it. On shared computers, always use **"Delete key"** when you finish.
+- **"Remember on this device"** is optional. It stores the key in this browser. While the app runs on bzemann.github.io, every GitHub Pages site of the same GitHub user shares that address and can read this app's browser storage, in both modes. "Remember on this device" additionally keeps the key on disk. The app shows a warning until it has its own domain.
+- **"Delete key"** removes the key from the browser.
 
-**Verify:** From the project root, run:
-
-```bash
-npx supabase secrets list
-```
-
-Output shows the secret name and a digest (not the actual value), confirming it was set.
-
-### Development Workspace and Key
-
-#### Create workspace
-
-1. Go to https://console.anthropic.com.
-2. Click **Settings** → **Workspaces** → **Create a new workspace**.
-3. Name it: **`friends-vacation-planner-dev`** (for local development).
-4. Create it.
-
-#### Set spending limit
-
-1. In the Workspaces section, click on the workspace name.
-2. Click **Limits**.
-3. Set a monthly spending limit: about USD 5 (equivalent to CHF 5).
-
-#### Create and set API key
-
-1. Click **Settings** → **API keys**.
-2. Click **Create key**.
-3. Name: **`vacation-planner-dev`**
-4. Workspace: **`friends-vacation-planner-dev`**
-5. Click **Create**.
-6. **Copy the key immediately** (it is shown only once). If you lose it, just create a new key in this workspace.
-
-**Now immediately add this key locally:**
-
-1. From the project root, copy the example file:
-
-   ```bash
-   cp supabase/functions/.env.example supabase/functions/.env
-   ```
-
-2. Open `supabase/functions/.env` in your editor (VS Code, etc.).
-3. Find the line that says `ANTHROPIC_API_KEY=` (it may be blank or commented).
-4. Paste the dev key you just created after the `=`. The file should look like:
-
-   ```
-   ANTHROPIC_API_KEY=<your-dev-key>
-   ```
-
-5. Save the file.
-
-**Verify it is ignored by Git:**
-
-```bash
-git check-ignore -v supabase/functions/.env
-```
-
-Output should print a `.gitignore` rule (e.g., `.gitignore:24:.env	supabase/functions/.env`), confirming the file is ignored.
-
-**Important:** Never use the prod key locally. Never put the dev key in Supabase.
-
-| Workspace | Key name | Spend limit | Where the key lives |
-|---|---|---|---|
-| `friends-vacation-planner` | `vacation-planner-prod` | ~CHF 25/month | Supabase Edge Function secrets |
-| `friends-vacation-planner-dev` | `vacation-planner-dev` | ~CHF 5/month | Local `supabase/functions/.env` |
-
-### If a Key Leaks or Is Compromised
-
-1. Go to **console.anthropic.com** → **Settings** → **API keys**.
-2. Find the key and click the trash icon to revoke it.
-3. Create a new key in the same workspace. Keys are shown only once; you cannot retrieve a lost key.
-4. Update it in the appropriate place (Supabase secrets for prod, local `supabase/functions/.env` for dev).
-5. The spend limit protects you from unexpected charges while you rotate the key.
-
-**Note:** The API key is first needed in roadmap task 14. Until then, everything runs using mock providers and does not call Claude.
+**If a key is lost or leaked:** Keys are shown only once by the provider and cannot be retrieved. Go to the provider's **API keys** page, revoke the key, and create a new one. Then paste the new key into the app.
 
 ---
 
@@ -375,6 +295,8 @@ npm run check
 
 This runs the same checks as the Claude Code post-edit hook (`scripts/check.sh`).
 
+**Testing a search locally:** Use your own API key (see "Getting Your Own API Key" above) entered in the local app. Do not put any LLM key in a file in the repo or in `.env`.
+
 ---
 
 ## Checklist Summary
@@ -387,16 +309,14 @@ This runs the same checks as the Claude Code post-edit hook (`scripts/check.sh`)
 - [ ] Run `npx supabase db push` to apply migrations
 - [ ] Verify: `npx supabase migration list` shows local and remote in sync
 - [ ] Add yourself to the allowlist via SQL Editor: `insert into public.allowlist (email, note) values (lower('<your-email>'), '<your-name>');`
-- [ ] Create Anthropic workspace `friends-vacation-planner` (prod) and set spend limit
-- [ ] Create Anthropic API key `vacation-planner-prod` in prod workspace
-- [ ] Add prod key to Supabase Edge Function secrets (immediately after creating the key)
-- [ ] Create Anthropic workspace `friends-vacation-planner-dev` (dev) and set spend limit
-- [ ] Create Anthropic API key `vacation-planner-dev` in dev workspace
-- [ ] Add dev key to `supabase/functions/.env` (immediately after creating the key)
-- [ ] Verify dev key is gitignored: `git check-ignore -v supabase/functions/.env`
 - [ ] Set GitHub variable `NEXT_PUBLIC_SUPABASE_URL` with `gh variable set …`
 - [ ] Set GitHub variable `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with `gh variable set …`
 - [ ] Verify variables: `gh variable list`
+
+**Per member (only if you want to run searches):**
+
+- [ ] Create an API key at console.anthropic.com (Claude) or platform.openai.com (ChatGPT), with billing and a spend limit
+- [ ] Paste the key into the app in your own browser; never into a chat, a file, Supabase or GitHub
 
 **After deployment:**
 

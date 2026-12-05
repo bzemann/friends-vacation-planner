@@ -1,6 +1,6 @@
 # Friends Vacation Planner
 
-A web app where a group of friends enter the dates they are free. It finds the time windows when all of them (or at least N of M) are free, and a Claude agent proposes cheap destinations for those windows. The results are cards showing the estimated cost per person from each member's own home city. Frontend: static Next.js export on GitHub Pages. Backend: Supabase (Postgres with RLS, Auth, Edge Functions). Full brief: `PROJECT_BRIEF.md`.
+A web app where a group of friends enter the dates they are free. It finds the time windows when all of them (or at least N of M) are free, and an LLM agent (Claude or OpenAI, with the searching member's own API key, called directly from the browser) proposes cheap destinations for those windows. The results are cards showing the estimated cost per person from each member's own home city. Frontend: static Next.js export on GitHub Pages. Backend: Supabase (Postgres with RLS, Auth). Full brief: `PROJECT_BRIEF.md`.
 
 ## Workflow
 - The Planner (Opus, `~/.claude/agents/planner.md`) plans, dispatches executors and does a first review.
@@ -17,14 +17,15 @@ A web app where a group of friends enter the dates they are free. It finds the t
 - Remote: https://github.com/bzemann/friends-vacation-planner
 
 ## Rules for every session
-- **Anthropic API keys:** the binding policy is in [docs/api-key-policy.md](docs/api-key-policy.md). Read it before touching the agent, keys or secrets. No agent ever asks for a key, sees it, prints it, logs it or writes it anywhere.
+- **LLM API keys (bring your own key):** users' Claude or OpenAI keys stay only in their browser. The binding policy is in [docs/api-key-policy.md](docs/api-key-policy.md). Read it before touching LLM calls, key storage, rendering of LLM output or the CSP. No agent ever asks for a key, sees it, prints it, logs it or writes it anywhere.
 - **Database:** every new table or RPC needs RLS, explicit minimal grants and pgTAP tests in the same task, because all default privileges are closed. Details: [docs/architecture.md](docs/architecture.md).
-- **Shared code:** `lib/availability` and `lib/agent` are also imported by Deno, so no Node, React or Next imports, and relative imports use the `.ts` extension.
+- **Shared code:** `lib/availability` and `lib/agent` may be imported by Deno, so no Node, React or Next imports, and relative imports use the `.ts` extension.
 - **Public repo:** no secrets and no real email addresses in tracked files.
 
 ## Current status
 - **Last finished:** task 3, Supabase setup (schema with RLS, 58 pgTAP tests, `docs/DEPLOYMENT.md`).
-- **Next:** the live setup following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), with the Planner guiding Basil: Supabase project (Zurich), `db push`, Anthropic workspaces and keys, GitHub variables. Then task 4 (magic-link auth with an invite-only gate).
+- **Last change:** switched to bring-your-own-key (docs, policy, roadmap); see [docs/decisions.md](docs/decisions.md).
+- **Next:** the live setup following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), with the Planner guiding Basil: Supabase project (Zurich), `db push`, allowlist, GitHub variables. No Anthropic workspaces any more. Then task 4 (magic-link auth with an invite-only gate).
 - **Open issues:**
   - Sign-up is still open in `supabase/config.jsonc` (magic link and email+password). Task 4 must gate both.
   - The local Node 25 is not an LTS release: Vitest shows an EBADENGINE warning, which is harmless. CI uses Node 24 (`.nvmrc`).
@@ -42,9 +43,9 @@ A web app where a group of friends enter the dates they are free. It finds the t
 ## Docs index
 | File | Contents | Read when |
 |---|---|---|
-| [docs/architecture.md](docs/architecture.md) | Components, data flow, rules for shared code, database schema and RLS model, Edge Function flow, CI and deployment | Planning any task that touches code, the database or the workflows |
-| [docs/api-key-policy.md](docs/api-key-policy.md) | Binding Anthropic key policy: workspaces, limits, where each key lives, fail-closed rule | Any work on the agent, Edge Functions, secrets or keys; Reviewer checks for agent tasks |
+| [docs/architecture.md](docs/architecture.md) | Components, data flow, rules for shared code, database schema and RLS model, browser LLM flow and result cache, CI and deployment | Planning any task that touches code, the database or the workflows |
+| [docs/api-key-policy.md](docs/api-key-policy.md) | Binding bring-your-own-key policy: browser-only key storage, shared-origin rules, rendering untrusted LLM output, CSP, privacy, error handling | Any work on LLM calls, key storage, rendering of LLM output, the CSP or secrets; Reviewer checks for these tasks |
 | [docs/decisions.md](docs/decisions.md) | Product decisions and technical decisions with date, reason and alternatives (including version pins and data sources) | Before changing a convention, a version pin or a product rule; when a choice seems odd |
 | [docs/roadmap.md](docs/roadmap.md) | Full task list with status | Choosing or planning the next task; wrap-up (tick the task off) |
 | [docs/changelog.md](docs/changelog.md) | Dated entries, newest first | Wrap-up (add an entry); when you need history |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Manual setup: Supabase project, CLI, allowlist, Anthropic workspaces and keys, GitHub variables, Pages, local development | Live setup steps, deployment problems, the allowlist, rotating keys |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Manual setup: Supabase project, CLI, allowlist, getting your own API key (for members), GitHub variables, Pages, local development | Live setup steps, deployment problems, the allowlist, helping a member get an API key |
