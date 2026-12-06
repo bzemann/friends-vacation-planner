@@ -74,7 +74,7 @@ Output should show local and remote migrations with matching checksums.
 
 ## Maintain the Allowlist
 
-Only email addresses on the allowlist (or people with a valid trip invite from roadmap tasks 4 and 5) can sign up for the app.
+Only email addresses on the allowlist (or people with a valid group invite link) can sign up for the app.
 
 To add an email:
 
@@ -89,7 +89,7 @@ To add an email:
 
    Example:
    ```sql
-   insert into public.allowlist (email, note) values (lower('alice@example.com'), 'Alice, trip organizer');
+   insert into public.allowlist (email, note) values (lower('alice@example.com'), 'Alice, group organizer');
    ```
 
 5. Click **"Run"** (or Ctrl+Enter).
@@ -133,7 +133,7 @@ The app does not pay for LLM calls. Every member who wants to run a destination 
 
 One destination search with a few web searches costs roughly **CHF 0.05–0.30**: a rough guess. Web search results count as input tokens, so larger models with several searches can cost more. This will be measured in roadmap tasks 14 and 16. The app shows an estimate before each search.
 
-**Privacy:** a search sends trip data (dates, members' home cities, budgets, preferences) to the provider under the searching member's own account, and that provider's data-retention terms apply.
+**Privacy:** a search sends group data (dates, members' home cities, budgets, preferences) to the provider under the searching member's own account, and that provider's data-retention terms apply.
 
 ### In the app (from roadmap task 10)
 
@@ -155,7 +155,7 @@ After a merge that adds the hook migration, apply it with `npx supabase db push 
    - Redirect URLs: add `https://bzemann.github.io/friends-vacation-planner/**`
 3. **Check:** on the live site, sign in with your allowlisted email. An email that is not on the allowlist must get "This email isn't invited yet."
 
-**Email sender:** Supabase's built-in sender only delivers to members of the Supabase organization's team, at about 2 emails per hour, and is meant for testing. That is enough for Basil alone. **Before task 5** (friends join through invites): buy the app's own domain, set up Resend as custom SMTP (Authentication → Emails → SMTP), and paste the email template from `supabase/templates/magic_link.html` (link plus 6-digit code) into both the "Magic link" and "Confirm signup" templates. Until then, production emails contain the link only.
+**Email sender:** Supabase's built-in sender only delivers to members of the Supabase organization's team, at about 2 emails per hour, and is meant for testing. That is enough for Basil alone. **In roadmap task 19** (when the app is finished and friends start using it; decided 2026-12-06): buy the app's own domain, set up Resend as custom SMTP (Authentication → Emails → SMTP), and paste the email template from `supabase/templates/magic_link.html` (link plus 6-digit code) into both the "Magic link" and "Confirm signup" templates. Until then, production emails contain the link only.
 
 **Link or code:** opening the link uses up the code in the same email (also when a mail scanner opens it). The app tells users to use one or the other.
 
@@ -254,7 +254,7 @@ Moved to [local-development.md](local-development.md).
 - [ ] Set GitHub variable `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with `gh variable set …`
 - [ ] Verify variables: `gh variable list`
 - [ ] Enable the "Before User Created" hook (`public.before_user_created_hook`) and set the Site URL and Redirect URLs (see Authentication)
-- [ ] Before task 5: own domain, Resend as custom SMTP, email template with link and code
+- [ ] Task 19: own domain, Resend as custom SMTP, email template with link and code
 
 **Per member (only if you want to run searches):**
 

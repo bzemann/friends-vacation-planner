@@ -14,10 +14,10 @@ insert into auth.users (
   'authenticated', 'authenticated', 'owner-hook@example.com', 'x', now(), '{}', '{}', now(), now()
 );
 
-insert into public.trips (id, name, created_by)
+insert into public.groups (id, name, created_by)
 values ('99999999-0000-0000-0000-000000000001', 'Hook trip', '99999999-9999-9999-9999-999999999999');
 
-insert into public.invites (trip_id, token, expires_at, revoked_at, created_at) values
+insert into public.invites (group_id, token, expires_at, revoked_at, created_at) values
   ('99999999-0000-0000-0000-000000000001', 'valid-token', now() + interval '7 days', null, now()),
   ('99999999-0000-0000-0000-000000000001', 'expired-token', now() - interval '1 day', null, now() - interval '5 days'),
   ('99999999-0000-0000-0000-000000000001', 'revoked-token', now() + interval '7 days', now(), now());

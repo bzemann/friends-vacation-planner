@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { postLoginPath } from "@/lib/auth/redirect";
 import { getSupabase } from "@/lib/supabase/client";
 
 const SAFETY_TIMEOUT_MS = 15000;
@@ -33,7 +34,7 @@ export function CallbackClient() {
         if (!active) return;
         clearTimeout(timer);
         if (data.session) {
-          router.replace("/");
+          router.replace(postLoginPath(searchParams.get("invite")));
         } else {
           setFailed(true);
         }
@@ -47,7 +48,7 @@ export function CallbackClient() {
       active = false;
       clearTimeout(timer);
     };
-  }, [hasError, router]);
+  }, [hasError, router, searchParams]);
 
   if (failed || hasError) {
     return (

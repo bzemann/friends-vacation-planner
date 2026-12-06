@@ -6,7 +6,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { isValidEmail, normalizeEmail } from "@/lib/auth/email";
 import { isInviteToken, mapAuthError } from "@/lib/auth/errors";
-import { buildAuthRedirectUrl } from "@/lib/auth/redirect";
+import {
+  buildAuthRedirectUrlWithInvite,
+  postLoginPath,
+} from "@/lib/auth/redirect";
 import { getSupabase } from "@/lib/supabase/client";
 
 const RESEND_SECONDS = 60;
@@ -36,9 +39,9 @@ export function LoginForm() {
 
   useEffect(() => {
     if (session) {
-      router.replace("/");
+      router.replace(postLoginPath(inviteParam));
     }
-  }, [session, router]);
+  }, [session, router, inviteParam]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -70,9 +73,10 @@ export function LoginForm() {
         email: normalizeEmail(email),
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: buildAuthRedirectUrl(
+          emailRedirectTo: buildAuthRedirectUrlWithInvite(
             window.location.origin,
             process.env.NEXT_PUBLIC_BASE_PATH ?? "",
+            inviteToken,
           ),
           data: inviteToken ? { invite_token: inviteToken } : undefined,
         },
@@ -122,7 +126,7 @@ export function LoginForm() {
         setError(mapAuthError(err, "verify"));
         return;
       }
-      router.replace("/");
+      router.replace(postLoginPath(inviteParam));
     } catch (e) {
       setError(mapAuthError(e, "verify"));
     } finally {

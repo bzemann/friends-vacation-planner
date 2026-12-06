@@ -33,6 +33,8 @@ npm run db:test
 
 **If `npm run db:start` fails pulling a `postgrest` image that does not exist:** the CLI reads the remote project's versions from the gitignored `supabase/.temp/` (written by `supabase link`). Move `supabase/.temp/rest-version` aside, start the stack, then put it back. Nothing tracked changes.
 
+**After changing `supabase/config.jsonc`** (hooks, email templates, redirect URLs): restart the stack with `npm run db:stop` and then `npm run db:start`. A running stack keeps its old settings; for example, emails then use Supabase's default template without the code.
+
 **Stop the local database:**
 
 ```bash
