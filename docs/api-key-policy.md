@@ -7,7 +7,7 @@ This policy replaces the earlier two-workspace policy of 2026-11-25 (history in 
   - Anthropic (Claude), from console.anthropic.com, or
   - OpenAI (ChatGPT), from platform.openai.com.
 - It must be an **API key with billing on the provider's API platform**. A ChatGPT Plus or Claude Pro subscription does not work.
-- **Any trip member can run a search** with their own key. The result is stored in Supabase and shared with the whole trip. Members without a key can still view results.
+- **Any group member can run a search** with their own key. The result is stored in Supabase and shared with the whole group. Members without a key can still view results.
 - There is **no fallback key**. Basil holds no LLM secret at all, and no key of his is ever used by the app.
 
 ## Where the key lives
@@ -74,7 +74,7 @@ Messages are clear and never echo the key.
 - OpenAI equivalents (invalid key, no credit, web search unavailable): error shapes to confirm in task 14.
 
 ## Privacy
-A search sends trip data (dates, members' home cities, budgets, preferences) to the provider, under the searching member's account and that provider's data-retention terms. The UI says so before the first search.
+A search sends group data (dates, members' home cities, budgets, preferences) to the provider, under the searching member's account and that provider's data-retention terms. The UI says so before the first search.
 
 ## Development and tests
 - No agent ever asks for a key, sees it, prints it, logs it or writes it anywhere.

@@ -2,6 +2,12 @@
 
 Newest first.
 
+- 2026-12-06: Task 5, friend groups and invite links.
+  - Migration `rename_trips_to_groups`: tables, columns, indexes, constraints and policies renamed; helper functions recreated as `is_group_member`, `is_group_owner` and `shares_group_with`.
+  - Migration `group_rpcs`: `create_group`, `join_group` (locks the invite `for share`), `get_invite_info`, and the trigger that revokes invites when the owner removes a member. 55 new pgTAP tests (132 in total).
+  - Frontend: home (your name, my groups, new group), `/group/` (members, invite links, remove, leave, delete), `/join/` (preview, then join), invite flow through the login (`postLoginPath`). 44 Vitest tests in total.
+  - Docs: "trip" becomes "group", calendar per person (task 7), email sender moved to task 19, a note to restart the local stack after config changes.
+  - Review: two rounds, approved. Fixed: load error vs "not found", 0-row writes reported as `not_found`, the join page without a client, error-code mapping, the owner hint, revoke-on-remove (Basil's decision), a test for the group-delete guard, revoking twice no longer overwrites the date.
 - 2026-12-06: Task 4 live: the `signup_hook` migration pushed, "Before User Created" hook enabled, Site URL and Redirect URLs set, and Basil's login tested on the live site.
 - 2026-12-05: Task 4, magic-link auth with an invite-only gate.
   - Migration `signup_hook`: `public.before_user_created_hook` (allowlist or valid invite token, otherwise 403), execute only for `supabase_auth_admin`. 19 new pgTAP tests (77 in total).

@@ -1,6 +1,6 @@
 # Friends Vacation Planner
 
-A web app where a group of friends enter the dates they are free. It finds the time windows when all of them (or at least N of M) are free, and an LLM agent (Claude or OpenAI, with the searching member's own API key, called directly from the browser) proposes cheap destinations for those windows. The results are cards showing the estimated cost per person from each member's own home city. Frontend: static Next.js export on GitHub Pages. Backend: Supabase (Postgres with RLS, Auth). Full brief: `PROJECT_BRIEF.md`.
+A web app for lasting friend groups: each friend enters the dates they are free (once per person). It finds the time windows when all of them (or at least N of M) are free, and an LLM agent (Claude or OpenAI, with the searching member's own API key, called directly from the browser) proposes cheap destinations for those windows. The results are cards showing the estimated cost per person from each member's own home city. Frontend: static Next.js export on GitHub Pages. Backend: Supabase (Postgres with RLS, Auth). Full brief: `PROJECT_BRIEF.md`.
 
 ## Workflow
 - The Planner (Opus, `~/.claude/agents/planner.md`) plans, dispatches executors and does a first review.
@@ -23,9 +23,9 @@ A web app where a group of friends enter the dates they are free. It finds the t
 - **Public repo:** no secrets and no real email addresses in tracked files.
 
 ## Current status
-- **Last finished:** task 4, magic-link login with an invite-only sign-up hook (77 pgTAP and 29 Vitest tests).
-- **Live:** Supabase project `mkujiwgkyajxywyfdfvm` in Zurich with both migrations, the sign-up hook enabled and the URL configuration set. Basil can sign in on the live site.
-- **Next:** the app's own domain plus Resend as SMTP, with the email template with the code ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), section Authentication). Then task 5.
+- **Last finished:** task 5, friend groups (renamed from trips), invite links and joining (132 pgTAP and 44 Vitest tests).
+- **Live:** Supabase project `mkujiwgkyajxywyfdfvm` in Zurich, the sign-up hook enabled, the URL configuration set. Basil can sign in on the live site. Friends only use the app from task 19 on (own domain plus Resend as SMTP).
+- **Next:** after the merge, `db push --remote` for the two task 5 migrations (with Basil's OK). Then task 6 (overlap engine).
 - **Open issues:**
   - The local Node 25 is not an LTS release: Vitest shows an EBADENGINE warning, which is harmless. CI uses Node 24 (`.nvmrc`).
   - Lockfiles need npm 11.19 or newer. Older versions leave out `@emnapi/*` entries, and then `npm ci` on CI fails.

@@ -119,3 +119,16 @@
   - The domain also serves roadmap task 19.
 - **The session stays until sign-out** (supabase-js default; `localStorage`).
 - **`@supabase/supabase-js` is pinned exactly** (2.120.0), like next and react.
+
+### 2026-12-06: Friend groups (task 5)
+- **"Trip" renamed to "group",** in the database (new migration; the old ones stay unchanged) and in the app.
+  - Reason: Basil's concept is a lasting friend group that plans several trips over time, not a single trip.
+  - Done while the production tables were empty.
+- **Free dates are stored once per person** (task 7), used by all of that person's groups, and visible only to members of shared groups.
+  - Reason: one calendar to maintain. Alternative: dates per group, which is more flexible but has to be kept in sync. Hiding single ranges from a group can come later.
+- **Invite links are reusable** until they expire (14 days by default, at most 30) or are revoked. One link in the group chat is enough.
+- **Joining needs an explicit click** after a preview (`get_invite_info`), never just opening the link. Reason: mail scanners and accidental clicks.
+- **Removing a member revokes all active invite links of the group** (database trigger, so it also applies to direct API calls).
+  - Reason: otherwise the removed person could rejoin with the same link. Basil chose this over a block list (more code) and over a mere hint.
+- **Display name now, the rest of the profile in task 7.** Member lists need names, and emails are not readable by the app.
+- **The email sender (own domain plus Resend) moves to task 19.** Friends only use the app once it is finished. Until then, invites are tested locally (alice and bob), and the live site is used by Basil alone.

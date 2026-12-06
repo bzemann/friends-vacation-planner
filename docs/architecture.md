@@ -10,18 +10,18 @@ Browser (static Next.js export on GitHub Pages)
 Supabase
    ├─ Auth (magic link, invite-only allowlist)
    └─ Postgres + Row Level Security
-        (trips, members, availability, results cache;
-         trip members read and insert cache rows)
+        (groups, members, availability, results cache;
+         group members read and insert cache rows)
 ```
 
 ## Frontend (`app/`)
 - Next.js App Router, TypeScript, Tailwind, built as a static export (`output: "export"`) and served by GitHub Pages.
 - No server features.
 - Browser protection (CSP meta tag, frame check for the key input and search button) is described in [api-key-policy.md](api-key-policy.md).
-- Dynamic pages use query parameters, for example `/trip?id=…` and `/destination?trip=…&result=…`.
+- Dynamic pages use query parameters: `/group/?id=…`, `/join/?token=…`, later `/destination/?group=…&result=…`.
 - `basePath` and `assetPrefix` come from `NEXT_PUBLIC_BASE_PATH` (`/friends-vacation-planner` on Pages, empty locally), cleaned up by `normalizeBasePath` in `lib/config/base-path.ts`.
 - `next.config.ts` also sets:
-  - `trailingSlash: true`: `/trip` → `trip/index.html`, which Pages finds reliably.
+  - `trailingSlash: true`: `/group` → `group/index.html`, which Pages finds reliably.
   - `images.unoptimized: true`: there is no image server.
   - The `@tailwindcss/turbopack` loader for Tailwind v4; there is no `postcss.config.mjs`. Next 16 builds with Turbopack by default, so a `next build --webpack` would not process Tailwind.
   - `agentRules: false`: stops `next dev` from generating an `AGENTS.md`. `CLAUDE.md` is the only agent instructions file.
@@ -50,17 +50,22 @@ Supabase CLI 3.x; the config file is `supabase/config.jsonc`.
 
 ### Tables
 - **`allowlist`:** no access for `anon`/`authenticated` at all; maintained in the dashboard SQL editor.
-- **`profiles`:** created by a trigger on `auth.users`. Readable by yourself and by people who share a trip with you. Only `display_name` is updatable, and only your own.
-- **`trips`:** readable by members. Only the owner may update the settings columns or delete.
-- **`trip_members`:** readable by members of the same trip. A member may leave (not the owner), and the owner may remove others. Exactly one owner per trip (partial unique index).
+- **`profiles`:** created by a trigger on `auth.users`. Readable by yourself and by people who share a group with you. Only `display_name` is updatable, and only your own.
+- **`groups`:** a lasting friend group (renamed from `trips` in task 5; several trips over time). Readable by members. Only the owner may update the settings columns (`currency`, `min_days`, `max_days`, `min_participants`: defaults for its trip ideas) or delete.
+- **`group_members`:** readable by members of the same group. A member may leave (not the owner), and the owner may remove others. Exactly one owner per group (partial unique index).
+  - When the owner removes someone, the trigger `private.revoke_invites_on_member_removal` revokes all active invites of the group in the same transaction, so the removed person can't rejoin with an old link. Leaving on your own, or deleting the whole group, revokes nothing.
 - **`invites`:** owner only.
-  - Insert allows only `trip_id` and `expires_at`; the token and `created_by` are filled in automatically.
+  - Insert allows only `group_id` and `expires_at`; the token (48 hex characters) and `created_by` are filled in automatically.
+  - Reusable by anyone with the link until it expires or is revoked.
   - Update allows only `revoked_at`.
   - Valid for at most 30 days, 14 days by default.
 
 ### Security model
-- **No direct inserts** into `trips` or `trip_members`. Creating a trip and joining one go through security definer RPCs in task 5.
-- **Helpers:** `private.is_trip_member`, `private.is_trip_owner` and `private.shares_trip_with` are security definer with `search_path ''`. They live in the non-exposed schema `private`, which avoids recursive RLS.
+- **No direct inserts** into `groups` or `group_members`. They go through security definer RPCs (EXECUTE only for `authenticated`; each refuses callers without `auth.uid()` with 28000):
+  - `create_group(p_name) → uuid`: the group plus the caller as owner, in one transaction.
+  - `join_group(p_token) → uuid`: a valid invite (exists, not revoked, not expired; row locked `for share`) adds the caller as member. Idempotent, and an owner stays owner. Otherwise it raises `invite_invalid`.
+  - `get_invite_info(p_token)`: group id, name and expiry for the join preview; zero rows if invalid.
+- **Helpers:** `private.is_group_member`, `private.is_group_owner` and `private.shares_group_with` are security definer with `search_path ''`. They live in the non-exposed schema `private`, which avoids recursive RLS.
 - **Closed by default:** the migration revokes default privileges.
   - New tables and sequences in `public` get nothing for `anon`/`authenticated`.
   - New functions get no EXECUTE for PUBLIC, `anon` or `authenticated`, in any schema.
@@ -70,23 +75,23 @@ Supabase CLI 3.x; the config file is `supabase/config.jsonc`.
 
 ## LLM calls in the browser (BYOK)
 Searches run in the user's browser with the user's own API key (see [api-key-policy.md](api-key-policy.md)). The flow:
-1. The trip page checks the cache for trip + window and shows the existing result.
+1. The group page checks the cache for group + window and shows the existing result.
 2. Running a new search is a separate explicit action ("Search again", with a cost estimate). The user clicks it.
 3. The app reads the key from browser storage.
 4. The adapter (Anthropic or OpenAI) calls the provider directly, with web search and capped searches and tokens.
 5. The app validates the output with zod.
 6. The app writes the validated result to the cache table. The key is never included.
-7. All trip members see the result.
+7. All group members see the result.
 
-Cache key: trip + window. Cache semantics:
-- Insert-only with history: members cannot update or delete rows (only the trip owner may delete).
-- The newest valid row per trip + window is shown.
+Cache key: group + window. Cache semantics:
+- Insert-only with history: members cannot update or delete rows (only the group owner may delete).
+- The newest valid row per group + window is shown.
 - `created_by` is forced to `auth.uid()`: the insert policy uses `with check (created_by = (select auth.uid()))` (pgTAP test in task 10).
 - The JSON column has a size limit (for example 256 KB) and basic shape checks in the database.
 - Rows are validated with zod on read.
 
 ### Known limitation
-The cache is written by members' browsers, so the server cannot re-validate the LLM output. This is acceptable within a trusted trip. Mitigations: RLS (members only), database JSON checks (task 10), zod validation on read, and the rendering rules in [api-key-policy.md](api-key-policy.md). Any member can add a newer row that replaces the displayed result; this is acceptable under the trusted-trip assumption.
+The cache is written by members' browsers, so the server cannot re-validate the LLM output. This is acceptable within a trusted group. Mitigations: RLS (members only), database JSON checks (task 10), zod validation on read, and the rendering rules in [api-key-policy.md](api-key-policy.md). Any member can add a newer row that replaces the displayed result; this is acceptable under the trusted-group assumption.
 
 ## Authentication (task 4)
 - **Sign-up gate:** the Supabase "before user created" auth hook `public.before_user_created_hook(event jsonb)` runs before Auth creates any new user, for every method (magic link, OTP, password).
@@ -106,6 +111,14 @@ The cache is written by members' browsers, so the server cannot re-validate the 
   - `lib/auth/`: pure helpers with tests: email normalization and validation, the redirect URL, `mapAuthError(err, "send" | "verify")` returning our own messages only, and `isInviteToken`.
 - **Session:** stored by supabase-js in `localStorage` (the shared-origin exposure in [api-key-policy.md](api-key-policy.md)). It stays until sign-out.
 - **Email templates:** `supabase/templates/` (link plus code), configured locally. In production they are pasted in the dashboard once custom SMTP exists.
+
+## Groups and invites (task 5)
+- **Pages:**
+  - `/`: "Your name" (`profiles.display_name`, prominent while empty), "My groups" (role badge), "New group".
+  - `/group/?id=…`: members ("Unnamed member" without a name). The owner gets invite links (create with a copy button, list, revoke), remove member, delete group. Members get "Leave group". Dangerous actions use a two-step inline confirm.
+  - `/join/?token=…`: preview through `get_invite_info`, joining only by clicking "Join group" (never on load), then `user_metadata.invite_token` is cleared and the app goes to the group page.
+- **Invite flow when signed out:** `/join/` links to `/login/?invite=<token>`. After the code or the callback, `postLoginPath` in `lib/auth/redirect.ts` returns only `/` or `/join/?token=<lowercase hex>` (no open redirect).
+- **Code:** `lib/groups/` (`api.ts` thin supabase-js wrappers, where 0 affected rows means `not_found`; `urls.ts`, `validation.ts`, `errors.ts` pure and tested), `components/groups/`.
 
 ## CI and deployment (`.github/workflows/`)
 - **Node version:** from `.nvmrc` (24 LTS).
