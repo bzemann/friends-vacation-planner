@@ -1,7 +1,7 @@
 # Roadmap
 
 Status: `[x]` done, `[ ]` open. Each task is one `/task` run.
-- **Next:** live auth steps after the merge (`db push --remote`, enable the hook, URL configuration), then the domain plus Resend as SMTP, then task 5.
+- **Next:** the domain plus Resend as SMTP, then task 5.
 
 ## M1: Scaffolding, deployment, auth, groups
 - [x] 1. Scaffold Next.js (App Router, TypeScript, Tailwind, static export, basePath through env), ESLint/Prettier/Vitest, `.env.example`, npm scripts. Confirm how `lib/` code is shared with the Deno functions.
@@ -9,6 +9,7 @@ Status: `[x]` done, `[ ]` open. Each task is one `/task` run.
 - [x] 3. Supabase setup: CLI as devDependency, `supabase init`, base schema (profiles, trips, trip_members, invites, allowlist) with RLS, and `docs/DEPLOYMENT.md` including the manual checklist.
   - Live setup done on 2026-12-05 (project in Zurich, migration pushed, allowlist, GitHub variables). Since 2026-12-05 (bring-your-own-key) there are no Anthropic workspaces or server-side keys to set up.
 - [x] 4. Magic-link auth with an invite-only allowlist (sign-up checks the allowlist or a valid invite) and a login page.
+  - Live since 2026-12-06: migration pushed, hook enabled, URL configuration set, and Basil's login tested.
 - [ ] 5. **Next.** Create trips, generate an invite link, join through `/join?token=…` (to `/login/?invite=…` if signed out), list my trips. Clear `user_metadata.invite_token` once it is redeemed.
   - Before it: own domain plus Resend as custom SMTP, and the email template with the code (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 

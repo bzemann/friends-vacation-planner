@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-06: Task 4 live: the `signup_hook` migration pushed, "Before User Created" hook enabled, Site URL and Redirect URLs set, and Basil's login tested on the live site.
 - 2026-12-05: Task 4, magic-link auth with an invite-only gate.
   - Migration `signup_hook`: `public.before_user_created_hook` (allowlist or valid invite token, otherwise 403), execute only for `supabase_auth_admin`. 19 new pgTAP tests (77 in total).
   - `supabase/config.jsonc`: hook enabled locally, redirect URLs, email templates with link and code (`supabase/templates/`).

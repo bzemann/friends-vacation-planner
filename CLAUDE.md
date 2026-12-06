@@ -24,10 +24,9 @@ A web app where a group of friends enter the dates they are free. It finds the t
 
 ## Current status
 - **Last finished:** task 4, magic-link login with an invite-only sign-up hook (77 pgTAP and 29 Vitest tests).
-- **Live:** Supabase project `mkujiwgkyajxywyfdfvm` in Zurich, Basil on the allowlist, GitHub variables set.
-- **Next:** after the merge, `db push --remote` (with Basil's OK), enable the auth hook and set the URL configuration in the dashboard ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), section Authentication). Then the domain plus Resend as SMTP, then task 5.
+- **Live:** Supabase project `mkujiwgkyajxywyfdfvm` in Zurich with both migrations, the sign-up hook enabled and the URL configuration set. Basil can sign in on the live site.
+- **Next:** the app's own domain plus Resend as SMTP, with the email template with the code ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), section Authentication). Then task 5.
 - **Open issues:**
-  - Until the hook is enabled in the production dashboard, sign-up there is still open.
   - The local Node 25 is not an LTS release: Vitest shows an EBADENGINE warning, which is harmless. CI uses Node 24 (`.nvmrc`).
   - Lockfiles need npm 11.19 or newer. Older versions leave out `@emnapi/*` entries, and then `npm ci` on CI fails.
 
